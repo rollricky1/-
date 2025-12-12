@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Open Content</title>
+<style>
+  :root {
+    --bg: #000;
+    --btn-bg: rgba(255,255,255,0.06);
+    --btn-border: rgba(255,255,255,0.18);
+    --btn-color: #fff;
+  }
+
+  html,body{
+    height:100%;
+    margin:0;
+    background:var(--bg);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  /* Splash / tap area */
+  .splash {
+    position:fixed;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:var(--bg);
+    z-index:20;
+    cursor:pointer;
+    user-select:none;
+    touch-action:manipulation;
+  }
+
+  .cta {
+    display:inline-flex;
+    gap:12px;
+    align-items:center;
+    justify-content:center;
+    padding:14px 22px;
+    border-radius:12px;
+    border:1px solid var(--btn-border);
+    background:var(--btn-bg);
+    color:var(--btn-color);
+    font-size:20px;
+    font-weight:600;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.6);
+  }
+
+  /* Video container */
+  .video-wrap {
+    width:100%;
+    height:100%;
+    position:fixed;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:#000;
+    z-index:10;
+  }
+
+  /* Responsive player box */
+  .player {
+    width:100%;
+    max-width:1200px;
+    max-height:100vh;
+    aspect-ratio:16/9;
+    background:black;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  video {
+    width:100%;
+    height:100%;
+    object-fit:contain; /* keep entire frame visible with black bars */
+    background:black;
+  }
+
+  /* Small-screen adjustments */
+  @media (max-width:600px){
+    .cta { font-size:18px; padding:12px 18px; border-radius:10px; }
+    .player { aspect-ratio: 16/9; max-width:100%; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SPLASH: tap anywhere to start -->
+<div class="splash" id="splash" role="button" aria-label="Tap to view content">
+  <div class="cta">Tap to View Content ▶</div>
+</div>
+
+<!-- VIDEO AREA -->
+<div class="video-wrap" id="videoWrap" aria-hidden="true">
+  <div class="player">
+    <!-- Replace src with your video file name or hosted URL -->
+    <video id="player" preload="auto" playsinline controls>
+      <source src="video.mp4" type="video/mp4">
+      Your browser does not support the video tag.
+    </video>
+  </div>
+</div>
+
+<script>
+(function () {
+  const splash = document.getElementById('splash');
+  const videoWrap = document.getElementById('videoWrap');
+  const player = document.getElementById('player');
+
+  // hide video area initially to avoid accidental preload UI on some mobiles
+  videoWrap.style.display = 'none';
+
+  // Helper: try fullscreen with cross-browser APIs
+  function enterFullscreen(elem) {
+    if (!elem) return;
+    const request = elem.requestFullscreen || elem.webkitRequestFullscreen || elem.msRequestFullscreen;
+    if (request) {
+      try { request.call(elem); } catch (e) { /* ignore */ }
+    }
+  }
+
+  // On first user tap: reveal player, play unmuted, request fullscreen
+  function startPlayback() {
+    // hide splash
+    splash.style.display = 'none';
+
+    // show video area
+    videoWrap.style.display = 'flex';
+    videoWrap.setAttribute('aria-hidden', 'false');
+
+    // Ensure video is unmuted (user gesture allows this)
+    try {
+      player.muted = false;
+    } catch (e) {}
+
+    // Attempt to play (must be from user gesture)
+    const playPromise = player.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise.then(() => {
+        // success: request fullscreen for immersive effect
+        enterFullscreen(player);
+      }).catch((err) => {
+        // If playback failed, still try to request fullscreen after small delay
+        setTimeout(() => enterFullscreen(player), 300);
+      });
+    } else {
+      // older browsers
+      enterFullscreen(player);
+    }
+  }
+
+  // Start playback when user taps anywhere on the splash
+  splash.addEventListener('click', startPlayback, { once: true, passive: true });
+
+  // Also allow starting if user touches (mobile)
+  splash.addEventListener('touchend', function (ev) {
+    // Prevent double-fire with click on some devices
+    ev.preventDefault();
+    startPlayback();
+  }, { once: true, passive: false });
+
+  // Optional: If the user clicks video area (after splash hidden) and it's paused, play it
+  player.addEventListener('click', function () {
+    if (player.paused) player.play();
+  });
+
+  // Accessibility: allow Enter/Space to start when splash focused
+  splash.tabIndex = 0;
+  splash.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      startPlayback();
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
